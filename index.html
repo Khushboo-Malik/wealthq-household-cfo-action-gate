@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Household CFO Tax-Drag &amp; Approval Guardrail | Unofficial Concept for WealthQ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --subtle: #f1f5f9;
+      --border: #e2e8f0; --border-strong: #cbd5e1;
+      --text: #0f172a; --muted: #475569; --soft: #64748b;
+      --primary: #1d4ed8; --primary-soft: rgba(29, 78, 216, 0.08);
+      --ok: #059669; --ok-soft: rgba(5, 150, 105, 0.1);
+      --warn: #b45309; --warn-soft: rgba(180, 83, 9, 0.12);
+      --bad: #dc2626; --bad-soft: rgba(220, 38, 38, 0.1);
+    }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 22px 18px 44px; }
+    .note-hero {
+      background: #0f172a; color: #f8fafc; border-left: 4px solid #38bdf8;
+      border-radius: 10px; padding: 16px 20px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    .note-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .note-eyebrow { font-size: 11.5px; font-weight: 700; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.05em; }
+    .note-tag { font-size: 12px; color: #cbd5e1; background: rgba(255,255,255,0.08); padding: 2px 10px; border-radius: 999px; }
+    .note-body { margin: 0; font-size: 14px; color: #f1f5f9; line-height: 1.55; }
+    .controls-bar {
+      margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 14px;
+    }
+    .title-block h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .title-block p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .controls-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg-group { display: inline-flex; background: var(--subtle); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
+    .seg-btn {
+      border: 0; background: transparent; color: var(--muted); font-size: 12.5px;
+      font-weight: 500; padding: 6px 11px; border-radius: 6px; cursor: pointer;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+    .summary-strip { margin-top: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .metric-label { font-size: 12px; color: var(--soft); margin-bottom: 4px; }
+    .metric-val { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); }
+    .pill-bad { background: var(--bad-soft); color: var(--bad); }
+    .pill-info { background: var(--primary-soft); color: var(--primary); }
+    .grid-main { margin-top: 16px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .card-head {
+      padding: 11px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--subtle); font-weight: 600; font-size: 13px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 11.5px; color: var(--soft); font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--border); background: #fafbfc; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr.act-row { cursor: pointer; }
+    tr.act-row:hover { background: #f8fafc; }
+    tr.act-row.selected { background: var(--primary-soft); }
+    .panel-body { padding: 16px; }
+    .check-box {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .check-box.ok { background: #f0fdf4; border-color: #bbf7d0; }
+    .check-box.warn { background: #fffbeb; border-color: #fde68a; }
+    .check-box.bad { background: #fef2f2; border-color: #fecaca; }
+    .toast {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px;
+      background: var(--subtle); border: 1px solid var(--border);
+    }
+    .footer { margin-top: 18px; font-size: 12px; color: var(--soft); text-align: center; }
+    @media (max-width: 860px) {
+      .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="note-hero" aria-label="Prototype note">
+      <div class="note-top">
+        <span class="note-eyebrow">Prototype Note</span>
+        <span class="note-tag">Unofficial Concept for WealthQ by Khushboo Malik</span>
+      </div>
+      <p class="note-body">
+        I was checking out WealthQ's autonomous household CFO vision and realized that pairing AI portfolio suggestions with deterministic exit-load, STCG vs LTCG tax-drag, and approval gates would prevent costly redemptions before users confirm. So I built this quick prototype on sample data to show how it fits right into WealthQ. Would love to hear what you think!
+      </p>
+    </section>
+
+    <div class="controls-bar">
+      <div class="title-block">
+        <h1>Household CFO Tax-Drag &amp; Approval Guardrail</h1>
+        <p>Exit-load cliffs, India STCG/LTCG harvesting checks, and human sign-off before execution</p>
+      </div>
+      <div class="controls-right">
+        <div class="seg-group">
+          <button class="seg-btn active" data-mode="guarded">Guarded CFO</button>
+          <button class="seg-btn" data-mode="naive">Unchecked Rebalance</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-strip" id="summaryStrip"></div>
+
+    <div class="grid-main">
+      <div class="card">
+        <div class="card-head">
+          <span>Proposed Household Rebalance Actions</span>
+          <span class="mono" style="font-size:11.5px;color:var(--soft)">wq_live_••••(sample_token_masked)</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Holding &amp; Action</th>
+                <th>Gain / Days Held</th>
+                <th>Tax + Load Drag</th>
+                <th>CFO Gate</th>
+              </tr>
+            </thead>
+            <tbody id="actRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>Deterministic Guardrail Trace</span>
+          <span class="mono" style="font-size:11.5px;color:var(--soft)" id="traceKey"></span>
+        </div>
+        <div class="panel-body" id="traceBody"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Unofficial concept by Khushboo Malik for WealthQ · Synthetic Indian household portfolio &amp; masked tokens (<span class="mono">wq_live_••••(sample_token_masked)</span>)
+    </div>
+  </div>
+
+  <script>
+    const ACTIONS = [
+      {
+        id: 'act_1', asset: 'Nifty 50 Index Fund (Direct)', action: 'Harvest Rs 1,10,000 LTCG + Re-buy',
+        daysHeld: 490, amount: 420000, gain: 110000, exitLoadPct: 0, taxType: 'LTCG (12.5% / Rs 1.25L exempt)',
+        taxSaved: 13750, naiveDrag: 0, guardedDrag: 0, verdict: 'READY_FOR_APPROVAL', badge: 'pill-ok',
+        idemKey: 'wq_intent_nifty50_dec26',
+        reason: 'Held > 365d (0% exit load) and within Rs 1.25L annual LTCG exemption window.'
+      },
+      {
+        id: 'act_2', asset: 'Midcap Growth Fund (Regular -> Direct)', action: 'Switch Rs 2,50,000',
+        daysHeld: 344, amount: 250000, gain: 48000, exitLoadPct: 1.0, taxType: 'STCG (20%)',
+        taxSaved: 6100, naiveDrag: 12100, guardedDrag: 0, verdict: 'HOLD (21 DAYS)', badge: 'pill-warn',
+        idemKey: 'wq_intent_midcap_hold',
+        reason: '21 days away from 365d exit-load cliff (saves Rs 2,500 load) and LTCG 12.5% threshold (saves Rs 3,600 tax).'
+      },
+      {
+        id: 'act_3', asset: 'Sovereign Gold / EPF Core', action: 'Rebalance Rs 1,50,000',
+        daysHeld: 920, amount: 150000, gain: 38000, exitLoadPct: 0, taxType: 'Locked / Exempt',
+        taxSaved: 0, naiveDrag: 4500, guardedDrag: 0, verdict: 'BLOCKED (LOCK-IN)', badge: 'pill-bad',
+        idemKey: 'wq_intent_epf_block',
+        reason: 'EPF / SGB tranche is under statutory lock-in; route rebalance via fresh monthly SIP instead.'
+      },
+      {
+        id: 'act_4', asset: 'Liquid Arbitrage Emergency Buffer', action: 'Top-up Rs 75,000 from idle cash',
+        daysHeld: 0, amount: 75000, gain: 0, exitLoadPct: 0, taxType: 'No redemption',
+        taxSaved: 0, naiveDrag: 0, guardedDrag: 0, verdict: 'READY_FOR_APPROVAL', badge: 'pill-ok',
+        idemKey: 'wq_intent_arb_topup',
+        reason: 'Zero redemption tax impact; maintains 6-month household emergency buffer.'
+      }
+    ];
+
+    let mode = 'guarded';
+    let selectedId = 'act_2';
+
+    function render() {
+      const totalDrag = ACTIONS.reduce((s, a) => s + (mode === 'guarded' ? a.guardedDrag : a.naiveDrag), 0);
+      const totalSaved = ACTIONS.reduce((s, a) => s + a.taxSaved + (a.naiveDrag - a.guardedDrag), 0);
+      const blockedOrHeld = ACTIONS.filter(a => a.verdict !== 'READY_FOR_APPROVAL').length;
+
+      document.getElementById('summaryStrip').innerHTML = `
+        <div class="metric-card">
+          <div class="metric-label">Proposed Moves</div>
+          <div class="metric-val">${ACTIONS.length} <span class="pill pill-info">Household CFO</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Avoidable Tax &amp; Load Drag</div>
+          <div class="metric-val">Rs ${totalDrag.toLocaleString()} <span class="pill ${totalDrag === 0 ? 'pill-ok' : 'pill-bad'}">${totalDrag === 0 ? 'Protected' : 'Wasted'}</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Tax/Fee Value Preserved</div>
+          <div class="metric-val">Rs ${mode === 'guarded' ? totalSaved.toLocaleString() : '0'} <span class="pill pill-ok">LTCG + Cliff</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Human Sign-Off Required</div>
+          <div class="metric-val">100% <span class="pill pill-info">${blockedOrHeld} Held/Blocked</span></div>
+        </div>
+      `;
+
+      document.getElementById('actRows').innerHTML = ACTIONS.map(a => {
+        const drag = mode === 'guarded' ? a.guardedDrag : a.naiveDrag;
+        const gate = mode === 'guarded'
+          ? `<span class="pill ${a.badge}">${a.verdict}</span>`
+          : `<span class="pill ${a.naiveDrag > 0 ? 'pill-bad' : 'pill-ok'}">${a.naiveDrag > 0 ? 'AUTO-EXECUTED' : 'EXECUTED'}</span>`;
+        return `
+          <tr class="act-row ${a.id === selectedId ? 'selected' : ''}" data-id="${a.id}">
+            <td><strong>${a.asset}</strong><br><span style="font-size:12px;color:var(--soft)">${a.action}</span></td>
+            <td>Rs ${a.gain.toLocaleString()}<br><span style="font-size:11.5px;color:var(--soft)">${a.daysHeld} days</span></td>
+            <td>Rs ${drag.toLocaleString()}</td>
+            <td>${gate}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.act-row').forEach(tr => {
+        tr.onclick = () => { selectedId = tr.dataset.id; render(); };
+      });
+
+      const active = ACTIONS.find(a => a.id === selectedId);
+      document.getElementById('traceKey').textContent = active.idemKey;
+      const cls = active.verdict === 'READY_FOR_APPROVAL' ? 'ok' : (active.verdict.startsWith('HOLD') ? 'warn' : 'bad');
+      document.getElementById('traceBody').innerHTML = `
+        <div class="check-box ${cls}">
+          <div>
+            <div style="font-weight:600;font-size:13px">Rule Check: ${active.taxType}</div>
+            <div style="font-size:12px;color:var(--muted)">${active.reason}</div>
+          </div>
+          <span class="pill ${active.badge}">${active.verdict}</span>
+        </div>
+        <div class="check-box ok">
+          <div>
+            <div style="font-weight:600;font-size:13px">Execution Safety: Idempotent Order Intent</div>
+            <div style="font-size:12px;color:var(--muted)">Key <span class="mono">${active.idemKey}</span> prevents duplicate redemptions on network retries.</div>
+          </div>
+          <span class="pill pill-info">USER GATE</span>
+        </div>
+        <div class="toast">
+          ${mode === 'guarded'
+            ? `Guarded CFO keeps final execution behind user approval and holds ${active.id === 'act_2' ? '21 days to avoid Rs 6,100+ in exit load & STCG drag.' : 'any lock-in violation automatically.'}`
+            : `Unchecked auto-rebalance executed immediately, burning Rs ${active.naiveDrag.toLocaleString()} in avoidable tax or exit-load drag.`}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll('.seg-btn').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        mode = b.dataset.mode;
+        render();
+      };
+    });
+    render();
+  </script>
+</body>
+</html>
